@@ -184,7 +184,7 @@ def measure_shoreline_position(
                     region_values = values[values <= fraction * width]
                 else:
                     region_values = values[values >= (1.0 - fraction) * width]
-            if region_values.size < max(2, int(min_segment_points)):
+            if region_values is not None and region_values.size < max(2, int(min_segment_points)):
                 region_values = None
         region_median = None if region_values is None else float(np.median(region_values))
         measurements.append(

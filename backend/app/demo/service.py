@@ -239,8 +239,11 @@ def validate_simulation(
     interval = float(recording.nominal_interval_s or 0.0)
     warnings: list[str] = []
 
+    raw_amplitude = body.get("amplitude_pct")
+    if raw_amplitude is None:
+        raise DemoValidationError("amplitude_pct must be a number")
     try:
-        amplitude_pct = float(body.get("amplitude_pct"))
+        amplitude_pct = float(raw_amplitude)
     except (TypeError, ValueError) as exc:
         raise DemoValidationError("amplitude_pct must be a number") from exc
     if not math.isfinite(amplitude_pct) or not (
@@ -251,9 +254,13 @@ def validate_simulation(
             f"{MIN_AMPLITUDE_PCT:g} and {MAX_AMPLITUDE_PCT:g} percent of frame height"
         )
 
+    raw_ramp = body.get("ramp_s")
+    raw_hold = body.get("hold_s", DEFAULT_HOLD_SECONDS)
+    if raw_ramp is None or raw_hold is None:
+        raise DemoValidationError("ramp_s and hold_s must be numbers")
     try:
-        ramp_s = float(body.get("ramp_s"))
-        hold_s = float(body.get("hold_s", DEFAULT_HOLD_SECONDS))
+        ramp_s = float(raw_ramp)
+        hold_s = float(raw_hold)
     except (TypeError, ValueError) as exc:
         raise DemoValidationError("ramp_s and hold_s must be numbers") from exc
     if not math.isfinite(ramp_s) or ramp_s <= 0:

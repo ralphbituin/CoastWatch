@@ -508,25 +508,25 @@ def _profile_stats(
     longest = 0.0
     for segment in segments:
         run_start: datetime | None = None
-        previous: Sample | None = None
+        previous_sample: Sample | None = None
         for index in range(segment.start, segment.end):
             sample = samples[index]
             usable = sample.available and sample.p is not None and not sample.unreliable
             if not usable:
                 run_start = None
-                previous = None
+                previous_sample = None
                 continue
             if (
-                previous is not None
+                previous_sample is not None
                 and run_start is not None
-                and (sample.time - previous.time).total_seconds() <= config.max_gap_seconds
+                and (sample.time - previous_sample.time).total_seconds() <= config.max_gap_seconds
             ):
                 longest = max(longest, (sample.time - run_start).total_seconds())
             else:
                 run_start = sample.time
-            previous = sample
-        if run_start is not None and previous is not None:
-            longest = max(longest, (previous.time - run_start).total_seconds())
+            previous_sample = sample
+        if run_start is not None and previous_sample is not None:
+            longest = max(longest, (previous_sample.time - run_start).total_seconds())
 
     return {
         "scored_coverage": (scored / eligible) if eligible else None,
@@ -653,10 +653,13 @@ def _polygon_bounds(
     for point in points:
         if isinstance(point, list | tuple) and len(point) >= 2:
             xs.append(_num(point[0]))
-    xs = [value for value in xs if value is not None]
-    if not xs or width is None:
+    clean: list[float] = []
+    for value in xs:
+        if value is not None:
+            clean.append(value)
+    if not clean or width is None:
         return True, None, None
-    return True, min(xs) * width, max(xs) * width
+    return True, min(clean) * width, max(clean) * width
 
 
 class DemoRegistry:

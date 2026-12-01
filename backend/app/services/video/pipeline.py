@@ -694,7 +694,7 @@ def analyze_video(
                         previous_signed_position=(
                             previous_signed_position if continuity_ok else None
                         ),
-                        frame_shape=frame.shape[:2],
+                        frame_shape=(int(frame.shape[0]), int(frame.shape[1])),
                         primary_region_fraction=config.primary_region_fraction,
                     )
                     if position.available:

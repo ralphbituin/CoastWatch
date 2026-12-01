@@ -220,7 +220,8 @@ def apply_roi_to_class_mask(
     if points is None:
         return array
     output = np.array(array, copy=True)
-    mask = polygon_mask(points, output.shape) > 0
+    shape: tuple[int, int] = (int(output.shape[0]), int(output.shape[1]))
+    mask = polygon_mask(points, shape) > 0
     output[~mask] = outside_value
     return output
 
@@ -236,7 +237,8 @@ def apply_roi_to_binary_mask(water_mask: Any, roi_polygon: Any) -> np.ndarray:
     if points is None:
         return array
     output = np.array(array, copy=True)
-    mask = polygon_mask(points, output.shape) > 0
+    shape: tuple[int, int] = (int(output.shape[0]), int(output.shape[1]))
+    mask = polygon_mask(points, shape) > 0
     output[~mask] = 0
     return output
 

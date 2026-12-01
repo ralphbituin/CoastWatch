@@ -396,7 +396,7 @@ def run_images(
                 timezone=run.timezone,
                 timestamp_source=timestamp_source,
                 timestamp_confidence=0.8,
-                image_shape=None if image is None else image.shape[:2],
+                image_shape=(None if image is None else (int(image.shape[0]), int(image.shape[1]))),
             )
             if image is None:
                 row["extraction_status"] = "invalid_image"
@@ -418,7 +418,7 @@ def run_images(
                 position = measure_shoreline_position(
                     result.segments,
                     result.orientation_used,
-                    frame_shape=image.shape[:2],
+                    frame_shape=(int(image.shape[0]), int(image.shape[1])),
                     primary_region_fraction=0.5,
                 )
                 _apply_prediction(

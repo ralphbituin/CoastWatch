@@ -135,14 +135,14 @@ def _linux_local_cameras(probe: bool) -> list[DiscoveredCamera]:
         if not suffix.isdigit():
             continue
         index = int(suffix)
-        device_path = Path(f"/dev/video{index}")
-        if not device_path.exists():
+        device_node = Path(f"/dev/video{index}")
+        if not device_node.exists():
             continue
         try:
             name = (entry / "name").read_text(encoding="utf-8", errors="replace").strip()
         except OSError:
             name = ""
-        nodes.append((index, name or f"Video device {index}", str(device_path)))
+        nodes.append((index, name or f"Video device {index}", str(device_node)))
 
     nodes.sort(key=lambda item: item[0])
     cameras: list[DiscoveredCamera] = []
