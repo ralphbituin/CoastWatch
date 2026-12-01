@@ -13,12 +13,14 @@ epoch anchor).
 
 from __future__ import annotations
 
+import subprocess
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import cv2
+import numpy as np
 
 from app.core.logging import get_logger
 from app.services.camera.base import (
@@ -74,6 +76,11 @@ class VideoFileCameraProvider(CameraProvider):
         self._sequence = 0
         self._last_error: str | None = None
         self._anchor = datetime.now(UTC)
+        # Some codecs (e.g. AV1 in the bundled OpenCV FFmpeg build) open but
+        # cannot decode. Fall back to the system ffmpeg CLI for one frame.
+        self._ffmpeg_fallback = False
+        self._width: int | None = None
+        self._height: int | None = None
 
     # ------------------------------------------------------------------
     def connect(self) -> None:
@@ -93,6 +100,18 @@ class VideoFileCameraProvider(CameraProvider):
         self._frame_index = 0
         self._eof_reached = False
         self._last_error = None
+        self._ffmpeg_fallback = False
+        self._width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) or None
+        self._height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) or None
+        try:
+            fourcc = int(cap.get(cv2.CAP_PROP_FOURCC))
+            codec = "".join(chr((fourcc >> (8 * i)) & 0xFF) for i in range(4)).strip("\x00")
+        except Exception:  # pragma: no cover - backend dependent
+            codec = ""
+        # OpenCV's bundled FFmpeg can open AV1 WebM but may not decode it.
+        # Skip the failing read and use the system ffmpeg fallback directly.
+        if codec.upper() in {"AV01", "AV1"}:
+            self._ffmpeg_fallback = True
         logger.info("video camera %s opened (%s)", self._camera_id, self._path.name)
 
     def disconnect(self) -> None:
@@ -122,24 +141,117 @@ class VideoFileCameraProvider(CameraProvider):
             return max(count, 0)
         return 0
 
+    def _ffmpeg_read_frame(self, frame_index: int) -> np.ndarray | None:
+        """Decode one frame with the system ffmpeg CLI.
+
+        OpenCV's bundled FFmpeg can open some containers (for example AV1 WebM)
+        but cannot decode them. The container image already installs ffmpeg for
+        live capture, so use it as a fallback without adding a second decoder
+        dependency.
+        """
+        width = self._width
+        height = self._height
+        if self._cap is not None:
+            width = width or int(self._cap.get(cv2.CAP_PROP_FRAME_WIDTH)) or None
+            height = height or int(self._cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) or None
+        if not width or not height:
+            return None
+        count = self.frame_count
+        index = max(0, int(frame_index))
+        if count > 0 and index >= count:
+            return None
+        fps = self._effective_fps()
+        seconds = index / fps
+        command = [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-ss",
+            f"{seconds:.6f}",
+            "-i",
+            str(self._path),
+            "-frames:v",
+            "1",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "bgr24",
+            "-",
+        ]
+        try:
+            completed = subprocess.run(
+                command,
+                capture_output=True,
+                timeout=60,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            logger.debug("ffmpeg fallback unavailable for %s: %s", self._path.name, exc)
+            return None
+        expected = int(width) * int(height) * 3
+        if completed.returncode != 0 or len(completed.stdout) < expected:
+            logger.debug(
+                "ffmpeg fallback failed for %s at frame %s: %s",
+                self._path.name,
+                index,
+                completed.stderr.decode("utf-8", errors="replace")[-400:],
+            )
+            return None
+        return (
+            np.frombuffer(completed.stdout[:expected], dtype=np.uint8)
+            .reshape((int(height), int(width), 3))
+            .copy()
+        )
+
+    def _rewind_or_fallback(self) -> tuple[bool, np.ndarray | None]:
+        """Loop to the first frame, trying OpenCV then ffmpeg."""
+        if not self._loop:
+            return False, None
+        if self._cap is not None:
+            self._cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        self._loop_count += 1
+        self._frame_index = 0
+        if self._cap is not None:
+            ok, image = self._cap.read()
+            if ok and image is not None:
+                return True, image
+        image = self._ffmpeg_read_frame(0)
+        if image is not None:
+            self._ffmpeg_fallback = True
+            return True, image
+        return False, None
+
     def read_frame(self) -> Frame:
         with self._lock:
             if self._cap is None or not self._cap.isOpened():
                 self._open()
             assert self._cap is not None
-            ok, image = self._cap.read()
-            if not ok or image is None:
-                if self._loop:
-                    self._cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                    self._loop_count += 1
-                    self._frame_index = 0
-                    ok, image = self._cap.read()
+            if self._ffmpeg_fallback:
+                image = self._ffmpeg_read_frame(self._frame_index)
+                ok = image is not None
+                if not ok:
+                    ok, image = self._rewind_or_fallback()
+            else:
+                ok, image = self._cap.read()
                 if not ok or image is None:
-                    self._eof_reached = True
-                    self._last_error = "end of video stream"
-                    raise FrameUnavailableError(
-                        f"video file {self._path.name} exhausted and looping is disabled"
+                    image = self._ffmpeg_read_frame(self._frame_index)
+                    if image is not None:
+                        ok = True
+                        self._ffmpeg_fallback = True
+                if not ok or image is None:
+                    ok, image = self._rewind_or_fallback()
+            if not ok or image is None:
+                self._eof_reached = True
+                if self._loop:
+                    self._last_error = "video could not be decoded"
+                    message = (
+                        f"video file {self._path.name} could not be decoded by OpenCV "
+                        "or the ffmpeg fallback; check the codec"
                     )
+                else:
+                    self._last_error = "end of video stream"
+                    message = f"video file {self._path.name} exhausted and looping is disabled"
+                raise FrameUnavailableError(message)
             fps = self._effective_fps()
             # Virtual timestamps: each frame is spaced 1/fps apart from the anchor.
             position = self._loop_count * max(self.frame_count, 1) + self._frame_index

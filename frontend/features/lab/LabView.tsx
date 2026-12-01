@@ -19,6 +19,7 @@ import { recordingsApi } from "@/lib/recordings";
 import type {
   AnomalyEvent,
   Camera,
+  CameraCalibration,
   LabRow,
   LabRun,
   VideoRecording,
@@ -59,6 +60,9 @@ export function LabView() {
   const [imageInterval, setImageInterval] = useState("60");
   const [persist, setPersist] = useState(false);
   const [cameraId, setCameraId] = useState("");
+  const [videoCalibrations, setVideoCalibrations] = useState<CameraCalibration[]>([]);
+  const [videoCalibrationId, setVideoCalibrationId] = useState("");
+  const [videoSeawardAxis, setVideoSeawardAxis] = useState("");
 
   const [videoRecordingId, setVideoRecordingId] = useState("");
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -66,7 +70,7 @@ export function LabView() {
   const [videoInterval, setVideoInterval] = useState("30");
   const [videoStartElapsed, setVideoStartElapsed] = useState("0");
   const [videoEndElapsed, setVideoEndElapsed] = useState("");
-  const [videoMaxSamples, setVideoMaxSamples] = useState("12");
+  const [videoMaxSamples, setVideoMaxSamples] = useState("120");
   const [clockAnchors, setClockAnchors] = useState("");
 
   const [streamCameraId, setStreamCameraId] = useState("");
@@ -87,6 +91,27 @@ export function LabView() {
   useEffect(() => {
     void loadReferences();
   }, [loadReferences]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setVideoCalibrations([]);
+    setVideoCalibrationId("");
+    if (!cameraId) return;
+    camerasApi
+      .listCalibrations(Number(cameraId))
+      .then((profiles) => {
+        if (cancelled) return;
+        setVideoCalibrations(profiles);
+        const active = profiles.find((profile) => profile.is_active);
+        if (active) setVideoCalibrationId(String(active.id));
+      })
+      .catch(() => {
+        if (!cancelled) setVideoCalibrations([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cameraId]);
 
   const liveCameras = useMemo(
     () => cameras.filter((camera) => ["rtsp", "usb", "video", "youtube_live"].includes(camera.camera_type)),
@@ -156,6 +181,8 @@ export function LabView() {
         rolling,
         persist,
         cameraId: cameraId ? Number(cameraId) : null,
+        calibrationId: videoCalibrationId ? Number(videoCalibrationId) : null,
+        seawardAxis: videoSeawardAxis || undefined,
       }),
     );
 
@@ -269,7 +296,7 @@ export function LabView() {
         </label>
         <label className="mt-2 block">
           <span className="mb-1 block text-xs font-medium text-slate-500">
-            Persistence camera (optional)
+            Camera for calibration / persistence (optional)
           </span>
           <select
             className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
@@ -374,6 +401,35 @@ export function LabView() {
             {input("Start elapsed (s)", videoStartElapsed, setVideoStartElapsed, "number")}
             {input("End elapsed (s, optional)", videoEndElapsed, setVideoEndElapsed, "number")}
             {input("Max samples", videoMaxSamples, setVideoMaxSamples, "number")}
+            <label className="block md:col-span-2">
+              <span className="mb-1 block text-xs font-medium text-slate-500">
+                Calibration profile (optional; active profile is used by default)
+              </span>
+              <select
+                className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                value={videoCalibrationId}
+                onChange={(event) => setVideoCalibrationId(event.target.value)}
+                disabled={!cameraId}
+              >
+                <option value="">
+                  {cameraId ? "Use active profile (default)" : "Select a camera first"}
+                </option>
+                {videoCalibrations.map((profile) => (
+                  <option key={profile.id} value={profile.id}>
+                    v{profile.version}
+                    {profile.is_active ? " (active)" : ""}
+                    {profile.roi_polygon ? " · ROI" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {input(
+              "Seaward axis (dx,dy, optional)",
+              videoSeawardAxis,
+              setVideoSeawardAxis,
+              "text",
+              "0.94,0.34",
+            )}
             <label className="block md:col-span-2">
               <span className="mb-1 block text-xs font-medium text-slate-500">
                 Verified visible-clock anchors (JSON list, optional)

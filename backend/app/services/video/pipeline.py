@@ -59,6 +59,7 @@ from app.services.video.sampling import (
     stable_recording_id,
 )
 from app.services.video.timestamps import ClockAnchor, derive_timestamp
+from app.services.vision.calibration import CalibrationProfile
 from app.services.vision.position import measure_shoreline_position
 from app.services.vision.roi import apply_roi_to_class_mask
 from app.services.vision.segmentation import ShorelineSegmenter
@@ -105,6 +106,15 @@ class PrototypeConfig:
     frame_height: float | None = None
     # Active calibration monitoring outline (resolved once by the caller).
     roi_polygon: dict[str, Any] | None = None
+    # Optional calibration profile selected for this archive run. The live
+    # pipeline uses the camera's active profile; archive reprocessing may
+    # select an older version explicitly.
+    calibration: CalibrationProfile | None = None
+    calibration_id: int | None = None
+    # World-space seaward direction for calibrated position projection. Only
+    # meaningful with a calibration homography; the extractor already owns
+    # this calculation.
+    seaward_axis: tuple[float, float] | None = None
 
 
 @dataclass(slots=True)
@@ -158,6 +168,8 @@ class AnalysisResult:
     mode_reason: str = ""
     rolling_config: RollingBaselineConfig | None = None
     rolling_evaluation: RollingEvaluation | None = None
+    calibration_id: int | None = None
+    calibration_version: int | None = None
 
 
 def _fractions(segmentation: Any) -> dict[str, float]:
@@ -221,6 +233,8 @@ def _base_row(
         "timestamp_method": derived.method,
         "timestamp_reason": derived.reason,
         "timezone": timezone,
+        "calibration_id": None,
+        "calibrated_position_m": None,
         "frame_path": None,
         "frame_sha256": None,
         "extraction_status": "pending",
@@ -650,8 +664,13 @@ def analyze_video(
                 monitored_mask = apply_roi_to_class_mask(class_mask, config.roi_polygon)
                 row["horizon_y_px"] = _horizon_y(monitored_mask)
                 result = extract_shoreline_from_classes(
-                    monitored_mask, confidence=segmentation.confidence
+                    monitored_mask,
+                    calibration=config.calibration,
+                    seaward_axis=config.seaward_axis,
+                    confidence=segmentation.confidence,
                 )
+                row["calibration_id"] = config.calibration_id
+                row["calibrated_position_m"] = result.calibrated_position_m
                 row["orientation_used"] = result.orientation_used
                 row["valid_columns"] = result.valid_columns
                 if not result.shoreline_available:
@@ -791,4 +810,6 @@ def analyze_video(
         mode_reason=outcome.mode_reason,
         rolling_config=outcome.rolling_config,
         rolling_evaluation=outcome.rolling_evaluation,
+        calibration_id=config.calibration_id,
+        calibration_version=(None if config.calibration is None else config.calibration.version),
     )

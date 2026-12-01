@@ -95,6 +95,7 @@ def write_observation(
     shoreline_axis: str | None = None,
     interpolated_ranges: list[Any] | None = None,
     measured_coverage: float | None = None,
+    calibrated_position_m: float | None = None,
     segmentation_confidence: float | None = None,
     shoreline_position_px: float | None = None,
     signed_position_px: float | None = None,
@@ -179,6 +180,11 @@ def write_observation(
                 "shoreline_axis": shoreline_axis,
                 "interpolated_ranges": interpolated_ranges or None,
                 "measured_coverage": measured_coverage,
+                "calibrated_position_m": (
+                    calibrated_position_m
+                    if calibrated_position_m is not None
+                    else (getattr(result, "calibrated_position_m", None) if result else None)
+                ),
                 "segmentation_confidence": segmentation_confidence,
                 "frame_quality_score": quality_score,
                 "frame_quality_flags": list(quality_flags or []),
@@ -250,7 +256,11 @@ def write_observation(
         shoreline_axis=shoreline_axis,
         interpolated_ranges=interpolated_ranges or None,
         measured_coverage=measured_coverage,
-        calibrated_position_m=getattr(result, "calibrated_position_m", None) if result else None,
+        calibrated_position_m=(
+            calibrated_position_m
+            if calibrated_position_m is not None
+            else (getattr(result, "calibrated_position_m", None) if result else None)
+        ),
         segmentation_confidence=segmentation_confidence,
         frame_quality_score=quality_score,
         frame_quality_flags=list(quality_flags or []),

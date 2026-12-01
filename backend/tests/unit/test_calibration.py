@@ -11,6 +11,7 @@ from app.services.vision.calibration import (
     apply_homography,
     compute_homography,
     detect_camera_movement,
+    load_calibration_profile,
 )
 
 
@@ -95,3 +96,46 @@ def test_flat_frame_cannot_rule_out_movement() -> None:
 def test_calibration_profile_defaults() -> None:
     profile = CalibrationProfile(camera_id=9, version=3, homography=None, meters_per_pixel=0.05)
     assert profile.rms_error_px is None
+
+
+class _FakeSession:
+    def __init__(self, row):
+        self.row = row
+
+    def get(self, model, key):  # noqa: ANN001, ANN201
+        return self.row if getattr(self.row, "id", None) == key else None
+
+
+def test_load_calibration_profile_uses_active_profile() -> None:
+    from types import SimpleNamespace
+
+    row = SimpleNamespace(
+        id=9,
+        camera_id=3,
+        version=2,
+        homography_matrix=[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        meters_per_pixel=0.01,
+        roi_polygon=None,
+    )
+    camera = SimpleNamespace(id=3, active_calibration_id=9)
+    profile, selected = load_calibration_profile(_FakeSession(row), camera)
+    assert profile is not None
+    assert profile.version == 2
+    assert profile.meters_per_pixel == 0.01
+    assert selected is row
+
+
+def test_load_calibration_profile_rejects_other_camera() -> None:
+    from types import SimpleNamespace
+
+    row = SimpleNamespace(
+        id=9,
+        camera_id=99,
+        version=2,
+        homography_matrix=None,
+        meters_per_pixel=None,
+        roi_polygon=None,
+    )
+    camera = SimpleNamespace(id=3, active_calibration_id=9)
+    with pytest.raises(CalibrationError):
+        load_calibration_profile(_FakeSession(row), camera)

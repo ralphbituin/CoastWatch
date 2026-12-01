@@ -69,6 +69,27 @@ def test_new_measurement_persists_exactly_one_row() -> None:
     assert row.stream_session_id is None
 
 
+def test_calibrated_observation_persists_profile_and_metres() -> None:
+    session = FakeSession([None, None, None])
+    outcome = write_observation(
+        session,
+        CAMERA,
+        observed_at=T0,
+        frame_index=2,
+        recording_id="rec-1",
+        calibration_id=42,
+        calibrated_position_m=1.25,
+        extraction_status="available",
+        signed_position_px=100.0,
+        shoreline_position_px=100.0,
+        segment_count=1,
+    )
+    assert outcome.status == STATUS_PERSISTED
+    row = session.added[0]
+    assert row.calibration_id == 42
+    assert row.calibrated_position_m == 1.25
+
+
 def test_exact_duplicate_timestamp_is_dropped_and_counted() -> None:
     existing = ShorelineObservation(
         camera_id=CAMERA.id,

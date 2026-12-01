@@ -144,6 +144,8 @@ def persist_analysis(
             timestamp_confidence=row.get("timestamp_confidence"),
             extraction_status=row.get("extraction_status"),
             extraction_reason=row.get("extraction_reason"),
+            calibration_id=row.get("calibration_id"),
+            calibrated_position_m=row.get("calibrated_position_m"),
             shoreline_geometry=row.get("shoreline_geometry") or None,
             shoreline_segments=row.get("shoreline_segments") or None,
             segmentation_confidence=row.get("confidence"),

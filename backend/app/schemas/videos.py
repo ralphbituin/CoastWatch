@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class VideoRecordingCreate(BaseModel):
@@ -76,6 +76,12 @@ class VideoProcessRequest(BaseModel):
     recording_id: str = Field(min_length=1, max_length=64)
     # Persistence requires a registered camera (observations have a camera FK).
     camera_id: int | None = None
+    # Optional calibration profile for this run. None uses the camera's active
+    # profile; an explicit id supports reprocessing with an older profile.
+    calibration_id: int | None = Field(default=None, ge=1)
+    # World-space seaward direction for calibrated metres; requires a
+    # calibration profile with a homography.
+    seaward_axis: tuple[float, float] | None = None
     sample_interval_seconds: float = Field(default=60.0, ge=1.0, le=3600.0)
     start_elapsed: float = Field(default=0.0, ge=0.0)
     end_elapsed: float | None = Field(default=None, ge=0.0)
@@ -91,6 +97,13 @@ class VideoProcessRequest(BaseModel):
     save_frames: bool = False
     detector_mode: Literal["auto", "rolling_baseline", "tide_conditioned", "movement_only"] = "auto"
     rolling: RollingBaselineOptions = Field(default_factory=RollingBaselineOptions)
+
+    @field_validator("seaward_axis")
+    @classmethod
+    def _non_zero_axis(cls, value: tuple[float, float] | None) -> tuple[float, float] | None:
+        if value is not None and abs(value[0]) + abs(value[1]) == 0.0:
+            raise ValueError("seaward_axis must be non-zero")
+        return value
 
 
 class VideoProcessResult(BaseModel):
@@ -112,6 +125,8 @@ class VideoProcessResult(BaseModel):
     resolved_detector_mode: str = "movement_only"
     mode_reason: str = ""
     rolling_event_count: int = 0
+    calibration_id: int | None = None
+    calibration_version: int | None = None
     experimental_notice: str = (
         "Experimental prototype. Nighttime masks are out-of-domain and anomalies "
         "do not confirm tsunami activity. Follow the official national tsunami "

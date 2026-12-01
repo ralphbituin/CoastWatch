@@ -78,8 +78,8 @@ class Settings(BaseSettings):
     lab_max_images: int = Field(default=50, ge=1, le=500)
     lab_max_image_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
     lab_max_total_upload_bytes: int = Field(default=40 * 1024 * 1024, ge=1024)
-    lab_max_video_upload_bytes: int = Field(default=200 * 1024 * 1024, ge=1024)
-    lab_max_video_samples: int = Field(default=120, ge=1, le=2000)
+    lab_max_video_upload_bytes: int = Field(default=4 * 1024 * 1024 * 1024, ge=1024)
+    lab_max_video_samples: int = Field(default=720, ge=1, le=3600)
     lab_max_stream_samples: int = Field(default=60, ge=1, le=1000)
     lab_max_stream_seconds: float = Field(default=600.0, ge=5.0, le=86400.0)
 

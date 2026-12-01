@@ -144,6 +144,43 @@ def apply_homography(homography: Any, points: Iterable[tuple[float, float]]) -> 
     return mapped[:, :2] / w
 
 
+def load_calibration_profile(
+    session: Any,
+    camera: Any,
+    calibration_id: int | None = None,
+) -> tuple[CalibrationProfile | None, Any | None]:
+    """Resolve one calibration profile for a camera.
+
+    ``calibration_id=None`` uses the camera's active profile, matching the live
+    pipeline. An explicit id may select an older profile for reprocessing. The
+    returned row is the stored ``CameraCalibration`` so callers can reuse its
+    monitoring outline (``roi_polygon``) without a second query.
+    """
+    from app.models.camera import CameraCalibration
+
+    target_id = (
+        int(calibration_id)
+        if calibration_id is not None
+        else getattr(camera, "active_calibration_id", None)
+    )
+    if target_id is None:
+        return None, None
+    row = session.get(CameraCalibration, int(target_id))
+    if row is None or row.camera_id != getattr(camera, "id", None):
+        raise CalibrationError(
+            f"calibration {target_id} not found for camera {getattr(camera, 'id', None)}"
+        )
+    return (
+        CalibrationProfile(
+            camera_id=row.camera_id,
+            version=row.version,
+            homography=row.homography_matrix,
+            meters_per_pixel=row.meters_per_pixel,
+        ),
+        row,
+    )
+
+
 def _gray(frame: Any) -> np.ndarray:
     if frame is None:
         raise CalibrationError("frame must not be None")

@@ -85,6 +85,11 @@ docker compose up --build     # db (TimescaleDB+PostGIS), backend, frontend
 - Dashboard: http://localhost:3000/dashboard
 - Test Lab: http://localhost:3000/lab · Recordings: http://localhost:3000/recordings
 
+The Test Lab video mode accepts registered recordings or uploads up to 4 GB,
+samples at a configurable interval (up to 720 samples), and can apply a camera
+calibration profile with an optional seaward axis. AV1 WebM frames are decoded
+through the system ffmpeg fallback.
+
 On first start the backend auto-creates a default monitoring station and, if a
 camera is visible, registers and starts the first one. On Windows, start the
 host camera agent first so the container can see the webcam:

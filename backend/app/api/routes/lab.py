@@ -35,7 +35,8 @@ from app.services.camera.youtube import YouTubeLiveProvider, validate_youtube_ur
 from app.services.lab import runner
 from app.services.lab.registry import LabRun, get_lab_registry
 from app.services.video.timestamps import ClockAnchor, anchor_dicts
-from app.services.vision.roi import load_active_roi
+from app.services.vision.calibration import CalibrationError, load_calibration_profile
+from app.services.vision.roi import RoiPolygonError, load_active_roi, normalize_roi_polygon
 
 router = APIRouter(tags=["lab"])
 
@@ -206,13 +207,15 @@ async def create_video_run(
     sample_interval_seconds: float = Form(default=30.0),
     start_elapsed: float = Form(default=0.0),
     end_elapsed: float | None = Form(default=None),
-    max_samples: int = Form(default=12),
+    max_samples: int = Form(default=120),
     start_at: str | None = Form(default=None),
     clock_anchors: str | None = Form(default=None),
     timezone: str = Form(default="Asia/Bangkok"),
     rolling_json: str | None = Form(default=None),
     persist: bool = Form(default=False),
     camera_id: int | None = Form(default=None),
+    calibration_id: int | None = Form(default=None),
+    seaward_axis: str | None = Form(default=None),
     db: Session = Depends(get_db),
 ) -> LabRunRead:
     settings = get_settings()
@@ -222,9 +225,39 @@ async def create_video_run(
         raise ValidationError("sample_interval_seconds must be >= 1")
     if persist and camera_id is None:
         raise ValidationError("persist=true requires a camera_id")
+    if calibration_id is not None and camera_id is None:
+        raise ValidationError("calibration_id requires a camera_id")
+
+    calibration = None
+    calibration_id_resolved: int | None = None
     roi_polygon = None
     if camera_id is not None:
-        roi_polygon = load_active_roi(db, _camera_or_404(db, camera_id))
+        camera = _camera_or_404(db, camera_id)
+        try:
+            calibration, calibration_row = load_calibration_profile(db, camera, calibration_id)
+        except CalibrationError as exc:
+            raise ValidationError(str(exc)) from exc
+        if calibration_row is not None:
+            calibration_id_resolved = calibration_row.id
+            try:
+                roi_polygon = normalize_roi_polygon(calibration_row.roi_polygon)
+            except RoiPolygonError as exc:
+                raise ValidationError(
+                    f"calibration {calibration_id_resolved} has an invalid monitoring "
+                    f"outline: {exc}"
+                ) from exc
+
+    axis: tuple[float, float] | None = None
+    if seaward_axis:
+        try:
+            parts = [float(part) for part in seaward_axis.split(",")]
+            if len(parts) != 2 or abs(parts[0]) + abs(parts[1]) == 0.0:
+                raise ValueError
+            axis = (parts[0], parts[1])
+        except ValueError as exc:
+            raise ValidationError("seaward_axis must be 'dx,dy' (e.g. '0.94,0.34')") from exc
+    if axis is not None and calibration is None:
+        raise ValidationError("seaward_axis requires a calibration profile")
 
     anchors: list[ClockAnchor] = []
     if clock_anchors:
@@ -268,19 +301,14 @@ async def create_video_run(
         )
 
     source_label: str
+    upload_suffix: str | None = None
     if upload is not None:
         name = Path(upload.filename or "upload.mp4").name
         suffix = Path(name).suffix.lower()
         if suffix not in ALLOWED_VIDEO_EXTENSIONS:
             raise ValidationError(f"unsupported video type {suffix!r}")
-        content = await upload.read()
-        if len(content) > settings.lab_max_video_upload_bytes:
-            raise ValidationError(
-                f"video is too large ({len(content)} bytes; "
-                f"max {settings.lab_max_video_upload_bytes})"
-            )
-        video_bytes: bytes | None = content
-        resolved_path: Path | None = None
+        upload_suffix = suffix or ".mp4"
+        resolved_path = None
         source_label = name
     elif recording_id:
         recording = db.scalar(
@@ -291,7 +319,6 @@ async def create_video_run(
         resolved_path = Path(recording.file_path)
         if not resolved_path.is_file():
             raise ValidationError(f"recording file is no longer available: {recording.file_path}")
-        video_bytes = None
         source_label = recording_id
     elif video_path:
         try:
@@ -300,7 +327,6 @@ async def create_video_run(
             raise ValidationError(str(exc)) from exc
         if not resolved_path.is_file():
             raise ValidationError(f"video not found under DATA_DIR/videos: {video_path}")
-        video_bytes = None
         source_label = video_path
     else:
         raise ValidationError("provide a recording_id, video_path or uploaded video file")
@@ -311,18 +337,42 @@ async def create_video_run(
         run = registry.create("video", timezone=timezone, persist=persist, camera_id=camera_id)
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
-    if video_bytes is not None:
+    if upload is not None:
         if run.temp_dir is None:  # pragma: no cover - created by registry
+            registry.delete(run.run_id)
             raise ValidationError("lab temp directory unavailable")
-        target = run.temp_dir / f"upload{Path(source_label).suffix.lower() or '.mp4'}"
-        target.write_bytes(video_bytes)
+        target = run.temp_dir / f"upload{upload_suffix}"
+        total = 0
+        try:
+            with target.open("wb") as handle:
+                while True:
+                    chunk = await upload.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > settings.lab_max_video_upload_bytes:
+                        raise ValidationError(
+                            f"video is too large (>{settings.lab_max_video_upload_bytes} bytes); "
+                            "increase LAB_MAX_VIDEO_UPLOAD_BYTES or upload a registered recording"
+                        )
+                    handle.write(chunk)
+        except Exception:
+            target.unlink(missing_ok=True)
+            registry.delete(run.run_id)
+            raise
+        finally:
+            await upload.close()
         resolved_path = target
     assert resolved_path is not None
+    source_size = (
+        resolved_path.stat().st_size if upload is not None and resolved_path.is_file() else None
+    )
     run.update(
         source={
             "kind": "video",
             "recording_id": recording_id,
             "file_name": source_label,
+            "size_bytes": source_size,
             "anchors": anchor_dicts(anchors),
             "utc_offset_note": (
                 "timestamps are UTC in the database; display uses the deployment timezone"
@@ -340,6 +390,9 @@ async def create_video_run(
         "persist": persist,
         "camera_id": camera_id,
         "roi_polygon": roi_polygon,
+        "calibration": calibration,
+        "calibration_id": calibration_id_resolved,
+        "seaward_axis": axis,
     }
     registry.submit(run, lambda job: runner.run_video(job, **runner_arguments))
     return _run_read(run)

@@ -50,6 +50,7 @@ from app.services.video.pipeline import (
 )
 from app.services.video.sampling import probe_video, stable_recording_id
 from app.services.video.timestamps import ClockAnchor, anchor_dicts
+from app.services.vision.calibration import CalibrationProfile
 from app.services.vision.position import measure_shoreline_position
 from app.services.vision.roi import apply_roi_to_class_mask
 from app.services.vision.segmentation import InvalidFrameError, ShorelineSegmenter
@@ -507,6 +508,9 @@ def run_video(
     session_factory: Callable[[], Any] | None = None,
     segmenter_factory: Callable[[], Any] | None = None,
     roi_polygon: dict[str, Any] | None = None,
+    calibration: CalibrationProfile | None = None,
+    calibration_id: int | None = None,
+    seaward_axis: tuple[float, float] | None = None,
 ) -> None:
     run.update(status="running")
     try:
@@ -529,6 +533,9 @@ def run_video(
             save_frame_compression=6,
             hash_frames=False,
             roi_polygon=roi_polygon,
+            calibration=calibration,
+            calibration_id=calibration_id,
+            seaward_axis=seaward_axis,
         )
 
         def progress(payload: dict[str, Any]) -> None:
@@ -562,6 +569,7 @@ def run_video(
                 "duration_seconds": metadata.duration_seconds,
                 "anchors": anchor_dicts(anchors),
                 "timestamp_source": "derived" if anchors else "unavailable",
+                "calibration_id": calibration_id,
             },
         )
         # Overlay up to five stored frames using the same segments.

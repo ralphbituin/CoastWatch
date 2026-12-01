@@ -32,7 +32,8 @@ from app.services.video.persistence import persist_analysis
 from app.services.video.pipeline import PrototypeConfig, analyze_video
 from app.services.video.sampling import probe_video, stable_recording_id
 from app.services.video.timestamps import ClockAnchor, anchor_dicts
-from app.services.vision.roi import load_active_roi
+from app.services.vision.calibration import CalibrationError, load_calibration_profile
+from app.services.vision.roi import RoiPolygonError, normalize_roi_polygon
 
 router = APIRouter(tags=["videos"])
 
@@ -252,6 +253,22 @@ def process_recording(
     if camera is None:
         raise NotFoundError(f"Camera not found: {camera_id}")
 
+    try:
+        calibration, calibration_row = load_calibration_profile(db, camera, payload.calibration_id)
+    except CalibrationError as exc:
+        raise ValidationError(str(exc)) from exc
+    calibration_id = calibration_row.id if calibration_row is not None else None
+    if payload.seaward_axis is not None and calibration is None:
+        raise ValidationError("seaward_axis requires a calibration profile")
+    try:
+        roi_polygon = (
+            None if calibration_row is None else normalize_roi_polygon(calibration_row.roi_polygon)
+        )
+    except RoiPolygonError as exc:
+        raise ValidationError(
+            f"calibration {calibration_id} has an invalid monitoring outline: {exc}"
+        ) from exc
+
     latitude = payload.latitude
     longitude = payload.longitude
     if latitude is None:
@@ -281,7 +298,10 @@ def process_recording(
         detector_mode=payload.detector_mode,
         rolling=rolling_config,
         frame_height=float(recording.height) if recording.height else None,
-        roi_polygon=load_active_roi(db, camera),
+        roi_polygon=roi_polygon,
+        calibration=calibration,
+        calibration_id=calibration_id,
+        seaward_axis=payload.seaward_axis,
         frame_dir=(
             str(Path(recording.file_path).parent / "phase5_frames") if payload.save_frames else None
         ),
@@ -333,4 +353,6 @@ def process_recording(
         rolling_event_count=(
             0 if result.rolling_evaluation is None else len(result.rolling_evaluation.events)
         ),
+        calibration_id=result.calibration_id,
+        calibration_version=result.calibration_version,
     )

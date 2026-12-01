@@ -54,6 +54,9 @@ services:
       DEMO_INJECTION_ENABLED: ${DEMO_INJECTION_ENABLED:-false}
       ONNX_INTRA_OP_THREADS: ${ONNX_INTRA_OP_THREADS:-4}
       ONNX_MAX_CONCURRENT_INFERENCES: ${ONNX_MAX_CONCURRENT_INFERENCES:-1}
+      # Lab video bounds: long archive uploads are streamed to disk.
+      LAB_MAX_VIDEO_UPLOAD_BYTES: ${LAB_MAX_VIDEO_UPLOAD_BYTES:-4294967296}
+      LAB_MAX_VIDEO_SAMPLES: ${LAB_MAX_VIDEO_SAMPLES:-720}
       # Windows host camera bridge (see tools/host_camera_agent.py and
       # docs/USB_CAMERAS.md). Ignored when no agent is running.
       HOST_CAMERA_AGENT_URL: ${HOST_CAMERA_AGENT_URL:-http://host.docker.internal:8765}

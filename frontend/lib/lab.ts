@@ -69,6 +69,8 @@ export type VideoRunInput = {
   rolling: RollingOptions;
   persist: boolean;
   cameraId?: number | null;
+  calibrationId?: number | null;
+  seawardAxis?: string;
 };
 
 export type StreamRunInput = {
@@ -118,6 +120,8 @@ export const labApi = {
     form.append("rolling_json", rollingJson(input.rolling));
     form.append("persist", String(input.persist));
     if (input.cameraId) form.append("camera_id", String(input.cameraId));
+    if (input.calibrationId) form.append("calibration_id", String(input.calibrationId));
+    if (input.seawardAxis?.trim()) form.append("seaward_axis", input.seawardAxis.trim());
     return labRequest<LabRun>("/lab/runs/video", { method: "POST", body: form });
   },
 
