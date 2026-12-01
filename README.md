@@ -103,10 +103,11 @@ set `AUTO_PROVISION_CAMERA_SOURCE` in `.env` (`youtube:<url>`, `rtsp://...`,
 `usb:<index>`, or `video:<file>`). Set `AUTO_PROVISION_CAMERA=false` to disable
 the bootstrap entirely.
 
-The segmentation model is **not committed**. Live shoreline detection requires
-`ml/models/shoreline-segmentation/model.onnx` and `config.json`; the Compose file
-mounts `./ml/models` at `/app/models`. Without them the stack still starts, but
-the camera preview reports the model as unavailable.
+The segmentation model is tracked with **Git LFS** under
+`ml/models/shoreline-segmentation/`. Install Git LFS and run `git lfs pull` after
+cloning so `model.onnx` and `config.json` are available; the Compose file mounts
+`./ml/models` at `/app/models`. Without them the stack still starts, but the
+camera preview reports the model as unavailable.
 
 The backend container waits for the database, applies Alembic migrations, then
 starts the API. Every service has a healthcheck. The compose file mounts
