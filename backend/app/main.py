@@ -38,11 +38,43 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.environment,
     )
     from app.services.lab.registry import get_lab_registry
-    from app.services.live.capture import get_live_manager
+    from app.services.live.capture import LIVE_CAMERA_TYPES, get_live_manager
 
     get_lab_registry().cleanup_expired()
+
+    # First-run bootstrap: when enabled, ensure a station/camera exists before
+    # the live manager scans for autostart cameras.
+    from app.services.first_run import ensure_first_run_camera
+    from app.services.vision.segmentation import model_status
+
+    provisioned = ensure_first_run_camera()
     live_manager = get_live_manager()
     live_manager.start()
+
+    if provisioned and provisioned.created and settings.auto_start_provisioned_camera:
+        if provisioned.camera_type not in LIVE_CAMERA_TYPES:
+            logger.warning(
+                "first-run camera %s has no live stream (type=%s); not starting capture",
+                provisioned.camera_id,
+                provisioned.camera_type,
+            )
+        else:
+            status = model_status()
+            if not (status.get("available") and status.get("config_valid", True)):
+                logger.warning(
+                    "first-run camera %s is provisioned but the segmentation model is "
+                    "unavailable; live capture was not started",
+                    provisioned.camera_id,
+                )
+            else:
+                try:
+                    live_manager.start_camera(provisioned.camera_id)
+                    logger.info("first-run camera %s live capture started", provisioned.camera_id)
+                except Exception:
+                    logger.exception(
+                        "first-run camera %s could not start live capture",
+                        provisioned.camera_id,
+                    )
     try:
         yield
     finally:

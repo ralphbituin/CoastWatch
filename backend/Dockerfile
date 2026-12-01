@@ -1,6 +1,8 @@
 # CoastWatch backend image (Phase 1).
 # CPU-only inference (SegFormer MiT-B2 ONNX); no CUDA/cuDNN is required.
-FROM python:3.11-slim
+# Pin the Debian suite: the floating python:3.11-slim tag moved to trixie,
+# where the libglib2.0-0 package name used below is not available.
+FROM python:3.11-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

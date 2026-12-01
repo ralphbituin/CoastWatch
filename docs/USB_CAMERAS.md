@@ -25,6 +25,12 @@ Cameras page) lists, without registering anything:
 `probe=true` (what the UI uses) opens each device briefly, so it is slower and
 can fail while another application is using the camera.
 
+On first start, the Compose stack also runs a bootstrap: if the database has no
+camera, it creates a default monitoring station and registers/starts the first
+available non-virtual device. The **Detect cameras** button remains available
+for manual registration. Set `AUTO_PROVISION_CAMERA=false` to disable the
+bootstrap, or set `AUTO_PROVISION_CAMERA_SOURCE` to an explicit source.
+
 ## 2. The Windows/Docker constraint
 
 Docker Desktop on Windows runs **Linux** containers. A Linux container cannot

@@ -786,6 +786,17 @@ class LiveCaptureManager:
         if not settings.live_capture_autostart:
             logger.info("live capture manager started (autostart disabled)")
             return
+        # Do not start workers that cannot segment frames. The camera can still
+        # be started manually after the model is provisioned.
+        from app.services.vision.segmentation import model_status
+
+        status = model_status()
+        if not (status.get("available") and status.get("config_valid", True)):
+            logger.warning(
+                "live capture autostart skipped: segmentation model is unavailable "
+                "under MODEL_PATH/shoreline-segmentation"
+            )
+            return
         try:
             factory = self._session_factory_resolved()
             with factory() as session:

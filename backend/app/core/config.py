@@ -93,6 +93,27 @@ class Settings(BaseSettings):
     host_camera_agent_url: str | None = Field(default=None)
     host_camera_agent_timeout_seconds: float = Field(default=2.5, ge=0.1, le=30.0)
 
+    # --- First-run camera provisioning ---
+    # Optional development/first-setup bootstrap: if the database has no camera,
+    # create a default monitoring station and register the first available
+    # local/host-agent camera (or an explicit AUTO_PROVISION_CAMERA_SOURCE).
+    # Disabled by default so imports and tests never create database rows.
+    auto_provision_camera: bool = Field(default=False)
+    # Examples: youtube:https://www.youtube.com/watch?v=...,
+    # rtsp://host:554/stream, usb:0, video:sample.mp4.
+    auto_provision_camera_source: str | None = Field(default=None)
+    # Start the camera created by the bootstrap. This is independent of
+    # live_capture_autostart so a first-run camera can start even when global
+    # autostart is disabled.
+    auto_start_provisioned_camera: bool = Field(default=False)
+    default_station_code: str = Field(default="DEFAULT-STATION", max_length=64)
+    default_station_name: str = Field(default="Default Monitoring Station", max_length=200)
+    default_station_region: str | None = Field(default="First-run setup", max_length=120)
+    default_station_latitude: float = Field(default=13.7565, ge=-90.0, le=90.0)
+    default_station_longitude: float = Field(default=121.0583, ge=-180.0, le=180.0)
+    default_station_timezone: str = Field(default="Asia/Manila", max_length=64)
+    default_camera_name: str = Field(default="Default Camera", max_length=200)
+
     # --- Tide-aware baseline gates (retained, but no predictor feeds them) ---
     # |slope| at a timestamp below this (m per hour) is treated as slack water.
     tide_slack_slope_tolerance_m_per_hour: float = Field(default=0.01)
