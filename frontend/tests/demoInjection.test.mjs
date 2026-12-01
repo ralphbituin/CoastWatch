@@ -81,13 +81,20 @@ test("preset expected line always shows rate and n", () => {
   );
 });
 
-test("page and sidebar are gated by the public flag", () => {
+test("page and sidebar use the browser debug toggle, default off", () => {
   const page = read("../app/demo/injection/page.tsx");
-  assert.match(page, /NEXT_PUBLIC_DEMO_INJECTION_ENABLED/);
-  assert.match(page, /notFound\(\)/);
+  assert.match(page, /useDebugMode/);
+  assert.match(page, /Debug mode is off/);
   const sidebar = read("../components/Sidebar.tsx");
-  assert.match(sidebar, /NEXT_PUBLIC_DEMO_INJECTION_ENABLED/);
+  assert.match(sidebar, /useDebugMode/);
+  assert.match(sidebar, /INJECTION_ITEM/);
   assert.match(sidebar, /\/demo\/injection/);
+  const settings = read("../lib/settings.ts");
+  assert.match(settings, /DEFAULT_DEBUG_MODE = false/);
+  assert.match(settings, /coastwatch\.debugMode/);
+  const settingsView = read("../features/settings/SettingsView.tsx");
+  assert.match(settingsView, /Enable debug mode/);
+  assert.match(settingsView, /useDebugMode/);
 });
 
 test("banner and chart watermark are unconditional, and switching resets", () => {

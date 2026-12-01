@@ -4,7 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 
 const STORAGE_KEY = "coastwatch.displayTimezone";
 const CHANGE_EVENT = "coastwatch:display-timezone";
+const DEBUG_STORAGE_KEY = "coastwatch.debugMode";
+const DEBUG_CHANGE_EVENT = "coastwatch:debug-mode";
 export const DEFAULT_TIMEZONE = "GMT";
+export const DEFAULT_DEBUG_MODE = false;
 
 export function isValidTimeZone(value: string): boolean {
   if (!value.trim()) return false;
@@ -37,6 +40,48 @@ export function writeDisplayTimezone(value: string): string {
 
 export function timezoneLabel(value: string): string {
   return /^(GMT|UTC|Etc\/GMT|Etc\/UTC)$/i.test(value) ? "GMT" : value;
+}
+
+/**
+ * Browser-local debug-mode preference. Off by default. This only controls
+ * diagnostic navigation such as the Injection demo tab; the backend feature
+ * flag still decides whether the demo API is available.
+ */
+export function readDebugMode(): boolean {
+  if (typeof window === "undefined") return DEFAULT_DEBUG_MODE;
+  return window.localStorage.getItem(DEBUG_STORAGE_KEY) === "true";
+}
+
+export function writeDebugMode(value: boolean): boolean {
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(DEBUG_STORAGE_KEY, String(value));
+    window.dispatchEvent(new CustomEvent(DEBUG_CHANGE_EVENT, { detail: value }));
+  }
+  return value;
+}
+
+export function useDebugMode() {
+  const [enabled, setEnabledState] = useState<boolean>(DEFAULT_DEBUG_MODE);
+
+  useEffect(() => {
+    setEnabledState(readDebugMode());
+    const sync = () => setEnabledState(readDebugMode());
+    const onCustom = (event: Event) => {
+      setEnabledState(Boolean((event as CustomEvent<boolean>).detail));
+    };
+    window.addEventListener("storage", sync);
+    window.addEventListener(DEBUG_CHANGE_EVENT, onCustom);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener(DEBUG_CHANGE_EVENT, onCustom);
+    };
+  }, []);
+
+  const setEnabled = useCallback((value: boolean) => {
+    setEnabledState(writeDebugMode(value));
+  }, []);
+
+  return [enabled, setEnabled] as const;
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   isValidTimeZone,
   normalizeTimeZone,
   timezoneLabel,
+  useDebugMode,
   useDisplayTimezone,
 } from "@/lib/settings";
 
@@ -27,6 +28,7 @@ const COMMON_TIMEZONES = [
 
 export function SettingsView() {
   const { timezone, label, setTimezone, formatDateTime } = useDisplayTimezone();
+  const [debugMode, setDebugMode] = useDebugMode();
   const [draft, setDraft] = useState(timezone);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -151,6 +153,31 @@ export function SettingsView() {
           </p>
         </Card>
       </div>
+
+      <Card
+        title="Debug mode"
+        subtitle="Show diagnostic tabs in the sidebar. Off by default and stored in this browser."
+      >
+        <label className="flex items-start gap-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+          <input
+            type="checkbox"
+            checked={debugMode}
+            onChange={(event) => setDebugMode(event.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-slate-300"
+          />
+          <span className="text-sm">
+            <span className="block font-medium text-slate-800">Enable debug mode</span>
+            <span className="block text-xs text-slate-500">
+              Adds the Injection demo tab to the sidebar. The server-side
+              DEMO_INJECTION_ENABLED flag still controls whether the demo API responds.
+            </span>
+          </span>
+        </label>
+        <p className="mt-2 text-xs text-slate-500">
+          Current state:{" "}
+          <span className="font-medium text-slate-700">{debugMode ? "on" : "off"}</span>
+        </p>
+      </Card>
     </div>
   );
 }

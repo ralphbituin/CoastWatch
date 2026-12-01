@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 
+import { useDebugMode } from "@/lib/settings";
+
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/stations", label: "Stations", icon: MapPin },
@@ -23,14 +25,19 @@ const NAV_ITEMS = [
   { href: "/anomalies", label: "Anomalies", icon: Activity },
   { href: "/recordings", label: "Recordings", icon: Film },
   { href: "/lab", label: "Test Lab", icon: FlaskConical },
-  ...(process.env.NEXT_PUBLIC_DEMO_INJECTION_ENABLED === "true"
-    ? [{ href: "/demo/injection", label: "Injection demo", icon: Activity }]
-    : []),
-  { href: "/settings", label: "Settings", icon: Settings },
 ];
+
+const INJECTION_ITEM = { href: "/demo/injection", label: "Injection demo", icon: Activity };
+const SETTINGS_ITEM = { href: "/settings", label: "Settings", icon: Settings };
 
 export function Sidebar() {
   const pathname = usePathname();
+  const [debugMode] = useDebugMode();
+  const navItems = [
+    ...NAV_ITEMS,
+    ...(debugMode ? [INJECTION_ITEM] : []),
+    SETTINGS_ITEM,
+  ];
 
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-white/10 bg-deep text-sand">
@@ -41,7 +48,7 @@ export function Sidebar() {
         </div>
       </div>
       <nav className="flex flex-1 flex-col gap-1 px-3">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        {navItems.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
