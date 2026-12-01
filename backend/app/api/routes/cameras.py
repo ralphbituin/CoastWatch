@@ -517,9 +517,7 @@ def get_camera_shoreline_preview(
     outline = load_active_roi(db, camera)
     outline_present = outline is not None
     interval = float(settings.live_capture_interval_seconds)
-    effective_max_age = max(
-        float(settings.preview_cache_max_age_seconds), interval * 2.5
-    )
+    effective_max_age = max(float(settings.preview_cache_max_age_seconds), interval * 2.5)
 
     cache_started = time.perf_counter()
     entry = get_preview_cache().get(camera.id, max_age_seconds=effective_max_age)
