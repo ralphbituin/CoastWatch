@@ -1,5 +1,8 @@
-# CoastWatch backend — development, linting and testing dependencies.
--r requirements.txt
+# CoastWatch backend - development, linting and testing dependencies.
+-r requirements-runtime.txt
+
+# ONNX graph builder used by tests/onnx_fixture.py (not imported at runtime).
+onnx==1.23.2
 
 pytest==8.3.4
 pytest-cov==6.0.0
