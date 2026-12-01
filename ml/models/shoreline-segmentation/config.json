@@ -1,0 +1,424 @@
+{
+  "name": "coastwatch-shoreline-segmentation",
+  "version": "2.1.0",
+  "architecture": "SegFormer",
+  "encoder": "MiT-B2",
+  "num_classes": 3,
+  "class_names": [
+    "Beach",
+    "Ocean",
+    "Sky"
+  ],
+  "class_ids": {
+    "Beach": 0,
+    "Ocean": 1,
+    "Sky": 2
+  },
+  "ignore_index": 255,
+  "water_classes": [
+    1
+  ],
+  "input_size": [
+    512,
+    512
+  ],
+  "normalization": {
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "preprocessing": {
+    "resize": "bilinear",
+    "opencv_interpolation": "INTER_LINEAR",
+    "resize_target": [
+      512,
+      512
+    ],
+    "input_range": "0-255 uint8, RGB, resized then normalised",
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "channel_order": "RGB (backend converts camera BGR to RGB)"
+  },
+  "output_handling": {
+    "logits_shape": "N x 3 x H/4 x W/4",
+    "upsample": "bilinear logits to native frame, align_corners=False",
+    "argmax": "uint8 class mask 0/1/2 at native resolution",
+    "binary_water_mask": "class_mask == 1 (Ocean) -> 255, else 0"
+  },
+  "color_map": {
+    "Beach": [
+      214,
+      181,
+      137
+    ],
+    "Ocean": [
+      32,
+      112,
+      190
+    ],
+    "Sky": [
+      135,
+      206,
+      235
+    ]
+  },
+  "artifact": {
+    "onnx": "model.onnx",
+    "opset": 17,
+    "input_name": "input",
+    "output_name": "logits",
+    "input_layout": "NCHW float32",
+    "output_layout": "NCHW float32",
+    "output_stride": 4,
+    "dynamic_batch": true,
+    "dynamic_spatial": true
+  },
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "runtime": {
+    "note": "CPU-only inference in this deployment; failures are explicit, never faked"
+  },
+  "precision": {
+    "default": "FP32",
+    "cpu": "FP32 CPU",
+    "cuda": "not used; this deployment runs CPU-only",
+    "fp16": "not exported; no FP16 parity was demonstrated"
+  },
+  "checkpoint": {
+    "path": "ml/checkpoints/segformer_b2_multisite/best.pt",
+    "sha256": "F598031A1A5891C64EDA8F8D58BF56E8398528BDF457C9336D5741594C0C8A20",
+    "size_bytes": 328598690,
+    "epoch": 8,
+    "val_mean_iou": 0.9586244777573341,
+    "num_labels": 3,
+    "class_names": [
+      "Beach",
+      "Ocean",
+      "Sky"
+    ],
+    "ignore_index": 255,
+    "pretrained_initializer": "nvidia/segformer-b2-finetuned-ade-512-512",
+    "tensors_verified_equal": 380
+  },
+  "training": {
+    "config": "ml/configs/segformer_b2_multisite.yaml",
+    "dataset": "ml/datasets/coastwatch_segformer_multisite (131 original converted pairs + 400 per-site SAM3 pairs)",
+    "source_pairs": 531,
+    "exact_duplicates_excluded": 0,
+    "training_pairs": 371,
+    "split": {
+      "train": 371,
+      "val": 60,
+      "test": 100
+    },
+    "class_ids": {
+      "Beach": 0,
+      "Ocean": 1,
+      "Sky": 2
+    },
+    "source_mask_mapping": {
+      "0": "Sky->2",
+      "1": "Ocean->1",
+      "2": "Beach->0",
+      "255": "ignore"
+    },
+    "unlabelled_background": "245,565,736 pixels outside annotation polygons converted to ignore 255",
+    "sites": 10
+  },
+  "metrics": {
+    "evaluation_split": "held-out test, 100 images, native resolution",
+    "test_images": 100,
+    "selection_metric": "validation mean IoU only",
+    "checkpoint_epoch": 8,
+    "validation_mean_iou": 0.9586244777573341,
+    "test": {
+      "mean_iou": 0.8677801230096128,
+      "mean_dice": 0.9283472096002706,
+      "pixel_accuracy": 0.931397408135733,
+      "per_class": {
+        "Beach": {
+          "iou": 0.8562274766892068,
+          "dice": 0.9225458489779347,
+          "precision": 0.8697281285624562,
+          "recall": 0.98219347769686,
+          "support_pixels": 27485659
+        },
+        "Ocean": {
+          "iou": 0.8091348919528488,
+          "dice": 0.894499238892505,
+          "precision": 0.9384427593570682,
+          "recall": 0.854487029421353,
+          "support_pixels": 35125611
+        },
+        "Sky": {
+          "iou": 0.9379780003867827,
+          "dice": 0.9679965409303722,
+          "precision": 0.9728931388238458,
+          "recall": 0.9631489856276113,
+          "support_pixels": 41111677
+        }
+      }
+    },
+    "caveat": "Site-held-out test with automatic SAM3 labels; not human ground truth or a production/cross-camera accuracy claim."
+  },
+  "verification": {
+    "performed": true,
+    "frame_count": 20,
+    "tolerance_max_abs_logit_diff": 0.001,
+    "max_abs_diff": 1.239776611328125e-05,
+    "quarter_label_agreement": 0.9999969482421875,
+    "native_label_agreement": 0.9999999216338734,
+    "native_mismatch_pixels": 2,
+    "native_total_pixels": 26496000,
+    "predict_mask_agreement": 1.0,
+    "frames": [
+      {
+        "image": "sam3_4d2c22cf-be96-4148-8368-7faffbc4261b.jpg",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 5.0067901611328125e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_5ae846f5-a4c2-4f8a-b4c9-00dbb465a90d.jpg",
+        "size": [
+          1920,
+          1080
+        ],
+        "max_abs_diff": 8.344650268554688e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 0.9999995177469135,
+        "native_mismatch_pixels": 1
+      },
+      {
+        "image": "sam3_7312152a-56a9-4bde-867d-a30277e20ccd.jpg",
+        "size": [
+          1920,
+          1080
+        ],
+        "max_abs_diff": 5.9604644775390625e-06,
+        "quarter_label_agreement": 0.99993896484375,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_74ad86e2-cf5a-42fc-abf2-13bc577b5cdf.jpg",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 1.0013580322265625e-05,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_7f239b33-bb45-4b6a-9aea-074c32f28616.jpg",
+        "size": [
+          1920,
+          1080
+        ],
+        "max_abs_diff": 6.67572021484375e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_899c1f63-41ef-4e6a-aaae-9a5620172f37.jpg",
+        "size": [
+          1920,
+          1080
+        ],
+        "max_abs_diff": 5.21540641784668e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_90814531-60dc-4498-accd-9f73ef02ad26.jpg",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 4.76837158203125e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_aefc133e-2ac1-496a-a22b-faced4dd9a8c.jpg",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 6.556510925292969e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_ba0783e4-cc50-4df4-b596-15e62c9a9f3b.jpg",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 1.239776611328125e-05,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_c032c6c4-0ee8-43f5-9f00-103cf2f91291.jpg",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 7.510185241699219e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_d8cdec16-8fc1-4844-8291-b6fd0936aa17.jpg",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 5.3942203521728516e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_e9855b95-c632-4651-a700-16b28bc0514e.jpg",
+        "size": [
+          1920,
+          1080
+        ],
+        "max_abs_diff": 9.298324584960938e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_11486365.png",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 5.7220458984375e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_12327538.png",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 5.7220458984375e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_13023681.png",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 5.841255187988281e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_157401.png",
+        "size": [
+          1920,
+          1080
+        ],
+        "max_abs_diff": 6.794929504394531e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_177138.png",
+        "size": [
+          1920,
+          1080
+        ],
+        "max_abs_diff": 5.841255187988281e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_2117435.png",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 7.62939453125e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_2320477.png",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 4.76837158203125e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_38868003.png",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 4.76837158203125e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 0.9999989149305556,
+        "native_mismatch_pixels": 1
+      }
+    ],
+    "passed": true
+  },
+  "limitations": [
+    "Fine-tuned on 371 training images (531 pairs total: 131 original Karon pairs + 400 per-site SAM3 pairs from 10 sites).",
+    "New-site masks are automatic SAM3 annotations, not human ground truth. The 100-image test contains 20 original Karon frames and 80 frames from two unseen sites (Japan Shirahama, USA Turquoise Beach); metrics measure agreement with those annotations.",
+    "Japan night/dawn remains weak: Beach IoU is about 0.30 on several frames and shoreline mean MAE is inflated by branch-switch outliers (median 7.7 px, mean 45.1 px, p95 270.9 px).",
+    "Low-light mIoU improved from 0.6191 to 0.7111 on 26 test images, but no true night tag is represented; nighttime performance is still unvalidated.",
+    "Beach precision decreased (0.9131 -> 0.8697) while recall increased (0.9385 -> 0.9822); wet sand may be over-predicted.",
+    "No separate foam/whitewater class; wave foam is learned as Ocean or Beach. Far-shore Ocean/Beach interfaces can add a second shoreline branch.",
+    "No tide, bathymetry or metric world-coordinate accuracy is claimed. Calibration is required for metres."
+  ],
+  "created_by": "ml/src/inference/export_onnx.py:export_segformer"
+}

@@ -1,0 +1,257 @@
+{
+  "architecture": "SegFormer",
+  "encoder": "MiT-B2",
+  "onnx": "model.onnx",
+  "onnx_bytes": 110021329,
+  "opset": 17,
+  "checkpoint": {
+    "path": "C:\\Users\\bitui\\Documents\\coastwatch\\ml\\checkpoints\\segformer_b2_multisite\\best.pt",
+    "sha256": "F598031A1A5891C64EDA8F8D58BF56E8398528BDF457C9336D5741594C0C8A20",
+    "size_bytes": 328598690,
+    "epoch": 8,
+    "val_mean_iou": 0.9586244777573341,
+    "num_labels": 3,
+    "class_names": [
+      "Beach",
+      "Ocean",
+      "Sky"
+    ],
+    "ignore_index": 255,
+    "pretrained_initializer": "nvidia/segformer-b2-finetuned-ade-512-512",
+    "tensors_verified_equal": 380
+  },
+  "verification": {
+    "performed": true,
+    "frame_count": 20,
+    "tolerance_max_abs_logit_diff": 0.001,
+    "max_abs_diff": 1.239776611328125e-05,
+    "quarter_label_agreement": 0.9999969482421875,
+    "native_label_agreement": 0.9999999216338734,
+    "native_mismatch_pixels": 2,
+    "native_total_pixels": 26496000,
+    "predict_mask_agreement": 1.0,
+    "frames": [
+      {
+        "image": "sam3_4d2c22cf-be96-4148-8368-7faffbc4261b.jpg",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 5.0067901611328125e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_5ae846f5-a4c2-4f8a-b4c9-00dbb465a90d.jpg",
+        "size": [
+          1920,
+          1080
+        ],
+        "max_abs_diff": 8.344650268554688e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 0.9999995177469135,
+        "native_mismatch_pixels": 1
+      },
+      {
+        "image": "sam3_7312152a-56a9-4bde-867d-a30277e20ccd.jpg",
+        "size": [
+          1920,
+          1080
+        ],
+        "max_abs_diff": 5.9604644775390625e-06,
+        "quarter_label_agreement": 0.99993896484375,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_74ad86e2-cf5a-42fc-abf2-13bc577b5cdf.jpg",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 1.0013580322265625e-05,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_7f239b33-bb45-4b6a-9aea-074c32f28616.jpg",
+        "size": [
+          1920,
+          1080
+        ],
+        "max_abs_diff": 6.67572021484375e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_899c1f63-41ef-4e6a-aaae-9a5620172f37.jpg",
+        "size": [
+          1920,
+          1080
+        ],
+        "max_abs_diff": 5.21540641784668e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_90814531-60dc-4498-accd-9f73ef02ad26.jpg",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 4.76837158203125e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_aefc133e-2ac1-496a-a22b-faced4dd9a8c.jpg",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 6.556510925292969e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_ba0783e4-cc50-4df4-b596-15e62c9a9f3b.jpg",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 1.239776611328125e-05,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_c032c6c4-0ee8-43f5-9f00-103cf2f91291.jpg",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 7.510185241699219e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_d8cdec16-8fc1-4844-8291-b6fd0936aa17.jpg",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 5.3942203521728516e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_e9855b95-c632-4651-a700-16b28bc0514e.jpg",
+        "size": [
+          1920,
+          1080
+        ],
+        "max_abs_diff": 9.298324584960938e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_11486365.png",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 5.7220458984375e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_12327538.png",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 5.7220458984375e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_13023681.png",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 5.841255187988281e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_157401.png",
+        "size": [
+          1920,
+          1080
+        ],
+        "max_abs_diff": 6.794929504394531e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_177138.png",
+        "size": [
+          1920,
+          1080
+        ],
+        "max_abs_diff": 5.841255187988281e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_2117435.png",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 7.62939453125e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_2320477.png",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 4.76837158203125e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 1.0,
+        "native_mismatch_pixels": 0
+      },
+      {
+        "image": "sam3_videoframe_38868003.png",
+        "size": [
+          1280,
+          720
+        ],
+        "max_abs_diff": 4.76837158203125e-06,
+        "quarter_label_agreement": 1.0,
+        "native_label_agreement": 0.9999989149305556,
+        "native_mismatch_pixels": 1
+      }
+    ],
+    "passed": true
+  }
+}
