@@ -33,6 +33,28 @@ from app.services.anomaly.rolling_baseline import RollingBaselineConfig
 RUN = REPO_ROOT / "ml" / "reports" / "live_eval" / "kohsamui_4h_20261128T014103Z"
 RID = RUN.name
 
+_REQUIRED_RUN_FILES = [
+    RUN / "tables" / "observations.csv",
+    RUN / "tables" / "anomalies.csv",
+    RUN / "injection" / "tables" / "config_used.json",
+    RUN / "injection" / "tables" / "injection_results.csv",
+    RUN / "run_state.json",
+]
+_MISSING_RUN_FILES = [path for path in _REQUIRED_RUN_FILES if not path.exists()]
+requires_run = pytest.mark.skipif(
+    bool(_MISSING_RUN_FILES),
+    reason=(
+        "real Koh Samui live-evaluation artifacts are not present in this checkout "
+        f"(missing {len(_MISSING_RUN_FILES)} file(s))"
+    ),
+)
+
+DROPCAM = RUN.parent / "dropcam_7h_20261127T155725Z"
+requires_live_eval_pair = pytest.mark.skipif(
+    bool(_MISSING_RUN_FILES) or not DROPCAM.exists(),
+    reason="real Koh Samui and dropcam live-evaluation artifacts are not present",
+)
+
 
 def _client() -> TestClient:
     # No context manager: do not run the application lifespan (no live worker).
@@ -114,6 +136,7 @@ def test_flag_off_returns_404(monkeypatch: pytest.MonkeyPatch) -> None:
     assert response.status_code == 404
 
 
+@requires_live_eval_pair
 def test_recordings_discovered_and_profiled(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "demo_injection_enabled", True)
     response = _client().get("/api/v1/demo/injection/recordings")
@@ -132,6 +155,7 @@ def test_recordings_discovered_and_profiled(monkeypatch: pytest.MonkeyPatch) -> 
     assert "config" in dropcam["reason"]
 
 
+@requires_run
 def test_config_mismatch_is_not_replayable(tmp_path: Path) -> None:
     target = _copy_recording(tmp_path, name="bad_config")
     config_path = target / "injection" / "tables" / "config_used.json"
@@ -147,6 +171,7 @@ def test_config_mismatch_is_not_replayable(tmp_path: Path) -> None:
     assert "does not match" in (recording.reason or "")
 
 
+@requires_run
 def test_failed_parity_is_not_replayable(tmp_path: Path) -> None:
     target = _copy_recording(tmp_path, name="bad_parity")
     anomalies_path = target / "tables" / "anomalies.csv"
@@ -172,6 +197,7 @@ def test_path_traversal_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
         registry.get("..")
 
 
+@requires_run
 def test_simulation_does_not_touch_worker_or_recording(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -271,6 +297,7 @@ def test_amplitude_scales_with_frame_height(tmp_path: Path) -> None:
     assert params1080["amplitude_px"] == pytest.approx(108.0)
 
 
+@requires_run
 def test_kohsamui_replay_matches_offline_results() -> None:
     registry = DemoRegistry(RUN.parent)
     recording = registry.get(RID)
@@ -332,6 +359,7 @@ def test_replay_never_crosses_a_segment_boundary(tmp_path: Path) -> None:
     assert all(item["time"] < recording.samples[300].time for item in output["series"])
 
 
+@requires_run
 def test_concurrency_cap_and_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(demo_service, "MAX_CONCURRENT_SIMULATIONS", 1)
     registry = DemoRegistry(RUN.parent)
@@ -358,6 +386,7 @@ def test_concurrency_cap_and_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
     manager.delete(second.id)
 
 
+@requires_run
 def test_invalid_parameters_rejected() -> None:
     registry = DemoRegistry(RUN.parent)
     recording = registry.get(RID)
