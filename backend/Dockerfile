@@ -24,7 +24,7 @@ RUN pip install --upgrade pip && pip install -r requirements-runtime.txt
 
 COPY . .
 
-RUN chmod +x scripts/entrypoint.sh
+RUN sed -i 's/\r$//' scripts/entrypoint.sh && chmod +x scripts/entrypoint.sh
 
 EXPOSE 8000
 
