@@ -28,6 +28,7 @@ class FakeCapture:
 
     def __init__(self, source, *args, **kwargs):
         self.source = source
+        self.args = args
         self.kwargs = kwargs
         self._opened = FakeCapture.open_ok
         self.props: dict[int, float] = {}
@@ -109,6 +110,24 @@ def test_rtsp_connect_failure_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     provider = RTSPCameraProvider("rtsp://cam.local/dead", camera_id=1, reconnect_delay_s=0)
     with pytest.raises(CameraConnectionError):
         provider.connect()
+
+
+def test_rtsp_open_timeouts_are_passed_to_capture_constructor(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_rtsp(monkeypatch)
+    provider = RTSPCameraProvider("rtsp://cam.local/stream", camera_id=1, timeout_s=7.0)
+    provider.connect()
+
+    cap = FakeCapture.instances[-1]
+    assert cap.args[0] == rtsp_module.cv2.CAP_FFMPEG
+    assert cap.args[1] == [
+        rtsp_module.cv2.CAP_PROP_OPEN_TIMEOUT_MSEC,
+        7000,
+        rtsp_module.cv2.CAP_PROP_READ_TIMEOUT_MSEC,
+        7000,
+    ]
+    provider.disconnect()
 
 
 def test_rtsp_read_failure_raises_and_tracks(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from app.api.routes import cameras
-from app.core.exceptions import PreviewNotReadyError, ValidationError
+from app.core.exceptions import DataUnavailableError, PreviewNotReadyError, ValidationError
 from app.services.live.preview_cache import PreviewCacheEntry, get_preview_cache
 
 
@@ -222,6 +222,50 @@ def test_preview_reports_when_frame_was_not_persisted(monkeypatch) -> None:
 
     assert response.headers["x-preview-persisted"] == "0"
     assert "x-preview-observation-id" not in response.headers
+
+
+def test_frame_serves_worker_cache_while_live_capture_owns_device(monkeypatch) -> None:
+    camera = _camera(7)
+    monkeypatch.setattr(cameras, "_get_camera", lambda _db, _camera_id: camera)
+    monkeypatch.setattr(
+        cameras,
+        "get_live_manager",
+        lambda: SimpleNamespace(
+            status=lambda _camera_id: SimpleNamespace(state="running", session_id="s-1")
+        ),
+    )
+    monkeypatch.setattr(cameras.manager, "encode_jpeg", lambda _image: b"worker-jpeg")
+    monkeypatch.setattr(
+        cameras.manager,
+        "capture_frame",
+        lambda _camera: (_ for _ in ()).throw(
+            AssertionError("must not open a second client while the worker runs")
+        ),
+    )
+    get_preview_cache().put(_cached_entry(7))
+
+    response = cameras.get_camera_frame(7, db=object())
+
+    assert response.body == b"worker-jpeg"
+    assert response.headers["x-frame-source"] == "live-worker"
+    assert response.headers["x-camera-code"] == "CAM-7"
+
+
+def test_frame_reports_when_running_worker_has_no_frame_yet(monkeypatch) -> None:
+    camera = _camera(7)
+    monkeypatch.setattr(cameras, "_get_camera", lambda _db, _camera_id: camera)
+    monkeypatch.setattr(
+        cameras,
+        "get_live_manager",
+        lambda: SimpleNamespace(
+            status=lambda _camera_id: SimpleNamespace(state="starting", session_id="s-1")
+        ),
+    )
+
+    with pytest.raises(DataUnavailableError) as raised:
+        cameras.get_camera_frame(7, db=object())
+
+    assert raised.value.details["reason"] == "worker_frame_not_ready"
 
 
 def test_shoreline_preview_rejects_disabled_camera(monkeypatch) -> None:

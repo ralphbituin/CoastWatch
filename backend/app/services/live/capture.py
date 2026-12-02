@@ -202,7 +202,8 @@ class LiveCaptureWorker:
         provider: CameraProvider | None = None
         try:
             provider, context = self._initialise()
-            self._set_status(state=STREAM_RUNNING)
+            if not self._connect_initial(context):
+                return
             next_tick = time.monotonic()
             # Small scheduling jitter is not a missed slot; an overrun by more
             # than this tolerance is.
@@ -314,9 +315,8 @@ class LiveCaptureWorker:
                 load()
             self._segmenter = segmenter
             provider = self._provider_factory(camera)
-            provider.connect()
             logger.info(
-                "live capture %s started session=%s warm_start_rows=%s "
+                "live capture %s prepared session=%s warm_start_rows=%s "
                 "frame_height=%s (camera record fallback; replaced by the first "
                 "decoded frame)",
                 camera.code,
@@ -331,6 +331,57 @@ class LiveCaptureWorker:
                 status=self.status,
                 roi_polygon=roi_polygon,
             )
+
+    def _connect_initial(self, context: _WorkerContext) -> bool:
+        """Open the source, retrying with the runtime backoff.
+
+        A startup open can fail transiently: a host camera agent may still be
+        serving its one allowed client, a bridge may be restarting, or the
+        network may not be up yet. Exiting the supervised worker on the first
+        failure would leave live capture, persistence and the shoreline preview
+        dead until an operator restarts the stream, so keep retrying until the
+        worker is stopped.
+        """
+        while not self._stop.is_set():
+            try:
+                context.provider.connect()
+            except Exception as exc:
+                failures = self.status.consecutive_failures + 1
+                message = str(exc)
+                self._set_status(
+                    state=STREAM_RECONNECTING,
+                    consecutive_failures=failures,
+                    reconnect_count=self.status.reconnect_count + 1,
+                    last_error=f"initial connect failed: {message}",
+                )
+                self._record_session_error(message, state=STREAM_RECONNECTING)
+                with contextlib.suppress(Exception):
+                    context.provider.disconnect()
+                delay = min(
+                    self._interval * (2 ** min(failures, 5)),
+                    MAX_BACKOFF_SECONDS,
+                )
+                delay = max(1.0, delay)
+                logger.warning(
+                    "live capture %s: initial connect failed (%s); retrying in %.0fs",
+                    self.camera_id,
+                    message,
+                    delay,
+                )
+                self._stop.wait(delay)
+                continue
+            self._set_status(
+                state=STREAM_RUNNING,
+                consecutive_failures=0,
+                last_error=None,
+            )
+            logger.info(
+                "live capture %s connected session=%s",
+                self.camera_id,
+                context.status.session_id,
+            )
+            return True
+        return False
 
     def _segmenter_instance(self) -> Any:
         """Return the worker's single segmenter (created on first use)."""

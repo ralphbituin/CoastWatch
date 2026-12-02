@@ -13,6 +13,7 @@ from app.models.anomaly import AnomalyEvent
 from app.models.shoreline import ShorelineObservation
 from app.models.stream import StreamSession
 from app.services.camera.base import (
+    CameraConnectionError,
     CameraMetadata,
     CameraProvider,
     CameraStatus,
@@ -65,6 +66,40 @@ class FakeProvider(CameraProvider):
 
     def get_metadata(self) -> CameraMetadata:
         return CameraMetadata(camera_id=7, camera_type="youtube_live")
+
+
+class FlakyProvider(FakeProvider):
+    """Fails the first ``failures`` connect attempts, then behaves normally."""
+
+    def __init__(self, failures: int) -> None:
+        super().__init__()
+        self.failures = failures
+        self.attempts = 0
+
+    def connect(self) -> None:
+        self.attempts += 1
+        if self.attempts <= self.failures:
+            raise CameraConnectionError("camera busy")
+        super().connect()
+
+
+class _NoWaitStop:
+    """Stand-in Event that never sleeps, so retry tests stay fast."""
+
+    def __init__(self) -> None:
+        self._set = False
+
+    def is_set(self) -> bool:
+        return self._set
+
+    def set(self) -> None:
+        self._set = True
+
+    def clear(self) -> None:
+        self._set = False
+
+    def wait(self, _timeout: float | None = None) -> bool:
+        return self._set
 
 
 class FakeSegmentation:
@@ -171,6 +206,34 @@ def _worker(
         sample_interval_seconds=30.0,
     )
     return worker, shared, provider
+
+
+def test_initial_connect_retries_instead_of_killing_worker() -> None:
+    provider = FlakyProvider(failures=2)
+    worker, _shared, _provider = _worker(provider)
+    worker._stop = _NoWaitStop()  # type: ignore[assignment]  # noqa: SLF001
+
+    _provider2, context = worker._initialise()
+    assert worker._connect_initial(context) is True  # noqa: SLF001
+
+    assert provider.attempts == 3
+    assert worker.status.state == "running"
+    assert worker.status.consecutive_failures == 0
+    assert worker.status.reconnect_count == 2
+    assert worker.status.last_error is None
+
+
+def test_initial_connect_stops_cleanly_when_worker_is_stopped() -> None:
+    provider = FlakyProvider(failures=5)
+    worker, _shared, _provider = _worker(provider)
+    stop = _NoWaitStop()
+    stop.set()
+    worker._stop = stop  # type: ignore[assignment]  # noqa: SLF001
+
+    _provider2, context = worker._initialise()
+    assert worker._connect_initial(context) is False  # noqa: SLF001
+
+    assert provider.attempts == 0
 
 
 def test_live_sample_uses_wall_clock_and_records_latency() -> None:

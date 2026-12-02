@@ -123,14 +123,22 @@ class RTSPCameraProvider(CameraProvider):
         with self._grab_lock:
             self._release_capture_locked()
             _force_tcp_transport()
-            cap = cv2.VideoCapture(self._url, cv2.CAP_FFMPEG)
-            # Best-effort open timeout (supported by the FFMPEG backend on
-            # OpenCV >= 4.8). Ignored silently on builds that lack the property.
+            # Timeouts must be passed to the constructor: setting them after
+            # ``VideoCapture`` returns cannot bound the open, which has already
+            # happened by then. Supported by the FFMPEG backend on OpenCV >=
+            # 4.8; older bindings fall back to the default open timeout.
+            timeout_ms = int(self._timeout_s * 1000)
+            params = [
+                cv2.CAP_PROP_OPEN_TIMEOUT_MSEC,
+                timeout_ms,
+                cv2.CAP_PROP_READ_TIMEOUT_MSEC,
+                timeout_ms,
+            ]
             try:
-                cap.set(cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, int(self._timeout_s * 1000))
-                cap.set(cv2.CAP_PROP_READ_TIMEOUT_MSEC, int(self._timeout_s * 1000))
-            except Exception:  # pragma: no cover - backend dependent
-                logger.debug("rtsp timeout properties not supported by this OpenCV build")
+                cap = cv2.VideoCapture(self._url, cv2.CAP_FFMPEG, params)
+            except (TypeError, cv2.error):  # pragma: no cover - backend dependent
+                logger.debug("rtsp timeout params not supported by this OpenCV build")
+                cap = cv2.VideoCapture(self._url, cv2.CAP_FFMPEG)
             if not cap.isOpened():
                 cap.release()
                 self._last_error = f"could not open RTSP stream (timeout {self._timeout_s}s)"

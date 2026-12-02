@@ -469,6 +469,31 @@ def get_camera_frame(camera_id: int, db: Session = Depends(get_db)) -> Response:
     camera = _get_camera(db, camera_id)
     if not camera.enabled:
         raise ValidationError(f"Camera {camera.code} is disabled", details={"camera_id": camera.id})
+    # While the live worker runs it owns the source. Some sources (notably the
+    # Windows host camera agent) allow exactly one client, so opening a second
+    # provider here would starve the worker or return 409. Serve the worker's
+    # most recent sampled frame instead.
+    live = get_live_manager().status(camera.id)
+    if live.state in {"starting", "running", "reconnecting"}:
+        settings = get_settings()
+        max_age = max(
+            float(settings.preview_cache_max_age_seconds),
+            float(settings.live_capture_interval_seconds) * 2.5,
+        )
+        entry = get_preview_cache().get(camera.id, max_age_seconds=max_age)
+        if entry is None:
+            raise DataUnavailableError(
+                "live capture has not produced a frame yet",
+                details={"camera_id": camera.id, "reason": "worker_frame_not_ready"},
+            )
+        jpeg = manager.encode_jpeg(entry.frame.image)
+        headers = {
+            "X-Camera-Code": camera.code,
+            "X-Frame-Sequence": str(getattr(entry.frame, "sequence", 0)),
+            "X-Frame-Captured-At": entry.captured_at.isoformat(),
+            "X-Frame-Source": "live-worker",
+        }
+        return Response(content=jpeg, media_type="image/jpeg", headers=headers)
     try:
         frame, quality = manager.capture_frame(camera)
     except FrameUnavailableError as exc:
